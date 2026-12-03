@@ -23,11 +23,11 @@ mkdir -p "$WORKDIR"
 # ═══════════════════════════════════════════════════
 OVERLAY_MODE="A"                  
 OVERLAY_TEXT="مايكي يبث في الكيك | w1pey"   
-OVERLAY_COLOR="white"             
+OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            
 OVERLAY_INTERVAL_MIN="5"          
 OVERLAY_DURATION_SEC="0"         
-OVERLAY_Y_POS="80"                
+OVERLAY_Y_POS="40"                
 
 build_overlay_filter() {
     [ "$OVERLAY_MODE" = "A" ] || { echo ""; return; }

@@ -5,7 +5,7 @@ set +m
 #  SXB Broadcast — Infinite Handoff (3s Gap)
 # ═══════════════════════════════════════════════════
 
-STREAMER="w1pey"
+STREAMER="ib6h"
 TITLE_AR="بث ريسبكت"
 SUBTITLE_AR="تكبيس عشان البث يستمر وما ينحضر"
 LOGO_URL="https://h.top4top.io/p_3966xt60d0.png"
@@ -21,7 +21,7 @@ mkdir -p "$WORKDIR"
 # ═══════════════════════════════════════════════════
 #  ⭐ إعدادات النص العلوي (Overlay Text)
 # ═══════════════════════════════════════════════════
-OVERLAY_MODE="A"                  
+OVERLAY_MODE="B"                  
 OVERLAY_TEXT="مايكي يبث في الكيك | w1pey"   
 OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            

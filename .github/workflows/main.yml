@@ -1,4 +1,4 @@
-name: RESPECT L
+name: RT 24-7 Seamless Handoff
 
 on:
   workflow_dispatch:
@@ -41,9 +41,9 @@ jobs:
 
           pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink
 
-          # تحميل الخطوط الثابتة (Static Fonts) لضمان عدم طلوع المربعات
+          # تحميل الخطوط (Changa للعربي و Orbitron للإنجليزي)
           mkdir -p ~/.fonts
-          curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/static/Cairo-Bold.ttf" -o ~/.fonts/Cairo-Bold.ttf
+          curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/changa/Changa-Bold.ttf" -o ~/.fonts/Changa-Bold.ttf
           curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/orbitron/static/Orbitron-Bold.ttf" -o ~/.fonts/Orbitron-Bold.ttf
           fc-cache -f >/dev/null 2>&1
 

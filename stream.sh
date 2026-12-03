@@ -6,7 +6,7 @@ set +m
 # ═══════════════════════════════════════════════════
 
 STREAMER="w1pey"
-TITLE_AR="بث  ريسبكت "
+TITLE_AR="بث ريسبكت"
 SUBTITLE_AR="تكبيس عشان البث يستمر وما ينحضر"
 LOGO_URL="https://h.top4top.io/p_3966xt60d0.png"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -21,13 +21,13 @@ mkdir -p "$WORKDIR"
 # ═══════════════════════════════════════════════════
 #  ⭐ إعدادات النص العلوي (Overlay Text)
 # ═══════════════════════════════════════════════════
-OVERLAY_MODE="B"                  # A = يظهر النص | B = ما يظهر أبداً
-OVERLAY_TEXT="فولو وشير لاهنتو"   # النص اللي يطلع فوق البث
-OVERLAY_COLOR="white"             # اللون
-OVERLAY_FONT_SIZE="60"            # حجم الخط
-OVERLAY_INTERVAL_MIN="5"          # كل كم دقيقة يظهر
-OVERLAY_DURATION_SEC="10"         # كم ثانية يظل ظاهر (0 = يظهر دائماً)
-OVERLAY_Y_POS="80"                # المسافة من أعلى الشاشة
+OVERLAY_MODE="A"                  
+OVERLAY_TEXT="مايكي يبث في الكيك | w1pey"   
+OVERLAY_COLOR="white"             
+OVERLAY_FONT_SIZE="60"            
+OVERLAY_INTERVAL_MIN="5"          
+OVERLAY_DURATION_SEC="10"         
+OVERLAY_Y_POS="80"                
 
 build_overlay_filter() {
     [ "$OVERLAY_MODE" = "A" ] || { echo ""; return; }
@@ -41,10 +41,11 @@ build_overlay_filter() {
     local tf="$WORKDIR/overlay.txt"
     printf '%s' "$OVERLAY_TEXT" > "$tf"
 
-    echo "drawtext=fontfile=$HOME/.fonts/Cairo-var.ttf:textfile='$tf':fontcolor=${OVERLAY_COLOR:-white}:fontsize=${OVERLAY_FONT_SIZE:-60}:x=(w-text_w)/2:y=${OVERLAY_Y_POS:-80}:borderw=3:bordercolor=black@0.8:shadowx=2:shadowy=2:shadowcolor=black@0.6:enable='$enable'"
+    # أضفنا text_shaping=1 عشان العربي يتصل صح، وغيرنا الخط إلى Cairo-Bold
+    echo "drawtext=fontfile=$HOME/.fonts/Cairo-Bold.ttf:textfile='$tf':fontcolor=${OVERLAY_COLOR:-white}:fontsize=${OVERLAY_FONT_SIZE:-60}:x=(w-text_w)/2:y=${OVERLAY_Y_POS:-80}:borderw=3:bordercolor=black@0.8:shadowx=2:shadowy=2:shadowcolor=black@0.6:text_shaping=1:enable='$enable'"
 }
 
-# 1. توليد شاشة الانتظار (الاستايل الجديد)
+# 1. توليد شاشة الانتظار
 if [ ! -f "$WORKDIR/standby.ts" ]; then
     echo "🎨 تصميم شاشة الانتظار (Gaming Neon Style)..."
     cat > /tmp/make_ui.py <<'PYEOF'
@@ -53,8 +54,8 @@ import urllib.request, io, os
 
 W, H = 1920, 1080
 WORKDIR = os.environ["WORKDIR"]
-FONT_AR = os.path.expanduser("~/.fonts/Cairo-var.ttf")
-FONT_EN = os.path.expanduser("~/.fonts/Orbitron-var.ttf")
+FONT_AR = os.path.expanduser("~/.fonts/Cairo-Bold.ttf")
+FONT_EN = os.path.expanduser("~/.fonts/Orbitron-Bold.ttf")
 TITLE = os.environ.get("TITLE_AR", "توقف البث")
 SUBTITLE = os.environ.get("SUBTITLE_AR", "جاري الانتظار...")
 STREAMER = os.environ.get("STREAMER", "ABO8ALYY")
@@ -63,57 +64,47 @@ LOGO_URL = os.environ.get("LOGO_URL", "https://h.top4top.io/p_3966xt60d0.png")
 def load_font(path, size, weight=700):
     try:
         font = ImageFont.truetype(path, size)
-        axes = font.get_variation_axes()
-        if len(axes) == 1: font.set_variation_by_axes([weight])
-        elif len(axes) == 2: font.set_variation_by_axes([0, weight])
         return font
     except: return ImageFont.load_default()
 
-# 1. الخلفية: أسود ورمادي غامق
+# 1. الخلفية
 bg = Image.new("RGB", (W, H), (10, 10, 15))
 d = ImageDraw.Draw(bg)
 
 # 2. البنفسجي المتدرج (النيون) في الأسفل واليمين
 glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(glow)
-# التدرج الغامق
 gd.ellipse([W - 1400, H - 1400, W + 400, H + 400], fill=(80, 0, 150, 220))
-# التدرج الفاتح المضيء
 gd.ellipse([W - 700, H - 700, W + 200, H + 200], fill=(180, 70, 255, 255))
 glow = glow.filter(ImageFilter.GaussianBlur(280))
 bg = bg.convert("RGBA")
 bg = Image.alpha_composite(bg, glow)
 
-# إضافة شبكة خفيفة (Gaming Grid)
+# شبكة خفيفة
 grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(grid)
 for x in range(0, W, 120): gd.line([(x,0),(x,H)], fill=(255, 255, 255, 8), width=1)
 for y in range(0, H, 120): gd.line([(0,y),(W,y)], fill=(255, 255, 255, 8), width=1)
 bg = Image.alpha_composite(bg, grid)
 
-# 3. النصوص (أبيض ناصع - محاذاة لليمين)
+# 3. النصوص
 right_x = W - 180
 
-# كلمة RESPECT
 font_respect = load_font(FONT_EN, 160, 900)
 t_img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 ImageDraw.Draw(t_img).text((right_x, 300), "RESPECT", font=font_respect, fill=(255, 255, 255, 255), anchor="rm")
 bg = Image.alpha_composite(bg, t_img.filter(ImageFilter.GaussianBlur(20)))
 bg = Image.alpha_composite(bg, t_img)
 
-# كلمة ريسبكت
 font_arabic = load_font(FONT_AR, 90, 700)
-ImageDraw.Draw(bg).text((right_x, 440), "ريسبكت", font=font_arabic, fill=(255, 255, 255, 255), anchor="rm")
+ImageDraw.Draw(bg).text((right_x, 440), "ريسبكت", font=font_arabic, fill=(255, 255, 255, 255), anchor="rm", direction="rtl")
 
-# عنوان البث
 font_title = load_font(FONT_AR, 60, 900)
-ImageDraw.Draw(bg).text((right_x, 580), TITLE, font=font_title, fill=(212, 179, 255, 255), anchor="rm")
+ImageDraw.Draw(bg).text((right_x, 580), TITLE, font=font_title, fill=(212, 179, 255, 255), anchor="rm", direction="rtl")
 
-# وصف البث
 font_sub = load_font(FONT_AR, 40, 500)
-ImageDraw.Draw(bg).text((right_x, 660), SUBTITLE, font=font_sub, fill=(200, 200, 200, 200), anchor="rm")
+ImageDraw.Draw(bg).text((right_x, 660), SUBTITLE, font=font_sub, fill=(200, 200, 200, 200), anchor="rm", direction="rtl")
 
-# اسم الستريمر
 font_streamer = load_font(FONT_EN, 100, 900)
 ImageDraw.Draw(bg).text((right_x, 820), STREAMER, font=font_streamer, fill=(255, 120, 255, 255), anchor="rm")
 
@@ -121,14 +112,9 @@ ImageDraw.Draw(bg).text((right_x, 820), STREAMER, font=font_streamer, fill=(255,
 try:
     req = urllib.request.Request(LOGO_URL, headers={"User-Agent": "Mozilla/5.0"})
     logo = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=10).read())).convert("RGBA")
-    # تصغير الشعار ليناسب التصميم
     logo = logo.resize((450, int(logo.height * (450 / logo.width))), Image.LANCZOS)
-    
-    # إضافة توهج بنفسجي خلف الشعار
     logo_glow = logo.filter(ImageFilter.GaussianBlur(40))
     bg.alpha_composite(logo_glow, ((W//2 - 225) + 10, (H//2 - 225) + 10))
-    
-    # وضع الشعار في المنتصف
     bg.alpha_composite(logo, ((W//2 - 225), (H//2 - 225)))
 except Exception: pass
 
@@ -199,7 +185,8 @@ stream_standby() {
     local OVERLAY_FILTER
     OVERLAY_FILTER=$(build_overlay_filter)
 
-    local FULL_VF="drawtext=fontfile=$HOME/.fonts/Orbitron-var.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5"
+    # غيرنا خط العداد إلى Orbitron-Bold
+    local FULL_VF="drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5"
 
     if [ -n "$OVERLAY_FILTER" ]; then
         FULL_VF="$FULL_VF,$OVERLAY_FILTER"

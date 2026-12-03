@@ -41,8 +41,8 @@ build_overlay_filter() {
     local tf="$WORKDIR/overlay.txt"
     printf '%s' "$OVERLAY_TEXT" > "$tf"
 
-    # أضفنا text_shaping=1 عشان العربي يتصل صح، وغيرنا الخط إلى Cairo-Bold
-    echo "drawtext=fontfile=$HOME/.fonts/Cairo-Bold.ttf:textfile='$tf':fontcolor=${OVERLAY_COLOR:-white}:fontsize=${OVERLAY_FONT_SIZE:-60}:x=(w-text_w)/2:y=${OVERLAY_Y_POS:-80}:borderw=3:bordercolor=black@0.8:shadowx=2:shadowy=2:shadowcolor=black@0.6:text_shaping=1:enable='$enable'"
+    # تم تغيير الخط إلى Changa-Bold.ttf
+    echo "drawtext=fontfile=$HOME/.fonts/Changa-Bold.ttf:textfile='$tf':fontcolor=${OVERLAY_COLOR:-white}:fontsize=${OVERLAY_FONT_SIZE:-60}:x=(w-text_w)/2:y=${OVERLAY_Y_POS:-80}:borderw=3:bordercolor=black@0.8:shadowx=2:shadowy=2:shadowcolor=black@0.6:text_shaping=1:enable='$enable'"
 }
 
 # 1. توليد شاشة الانتظار
@@ -54,11 +54,12 @@ import urllib.request, io, os
 
 W, H = 1920, 1080
 WORKDIR = os.environ["WORKDIR"]
-FONT_AR = os.path.expanduser("~/.fonts/Cairo-Bold.ttf")
+# تم تغيير الخط إلى Changa-Bold.ttf
+FONT_AR = os.path.expanduser("~/.fonts/Changa-Bold.ttf")
 FONT_EN = os.path.expanduser("~/.fonts/Orbitron-Bold.ttf")
 TITLE = os.environ.get("TITLE_AR", "توقف البث")
 SUBTITLE = os.environ.get("SUBTITLE_AR", "جاري الانتظار...")
-STREAMER = os.environ.get("STREAMER", "ABO8ALYY")
+STREAMER = os.environ.get("STREAMER", "w1pey")
 LOGO_URL = os.environ.get("LOGO_URL", "https://h.top4top.io/p_3966xt60d0.png")
 
 def load_font(path, size, weight=700):
@@ -185,7 +186,7 @@ stream_standby() {
     local OVERLAY_FILTER
     OVERLAY_FILTER=$(build_overlay_filter)
 
-    # غيرنا خط العداد إلى Orbitron-Bold
+    # خط العداد Orbitron-Bold
     local FULL_VF="drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5"
 
     if [ -n "$OVERLAY_FILTER" ]; then

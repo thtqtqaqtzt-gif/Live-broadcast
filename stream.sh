@@ -5,7 +5,7 @@ set +m
 #  SXB Broadcast — Infinite Handoff (3s Gap)
 # ═══════════════════════════════════════════════════
 
-STREAMER="ib6h"
+STREAMER="drb7h"
 TITLE_AR="بث ريسبكت"
 SUBTITLE_AR="تكبيس عشان البث يستمر وما ينحضر"
 LOGO_URL="https://h.top4top.io/p_3966xt60d0.png"
@@ -21,13 +21,13 @@ mkdir -p "$WORKDIR"
 # ═══════════════════════════════════════════════════
 #  ⭐ إعدادات النص العلوي (Overlay Text)
 # ═══════════════════════════════════════════════════
-OVERLAY_MODE="B"                  
-OVERLAY_TEXT="مايكي يبث في الكيك | w1pey"   
+OVERLAY_MODE="1"                  
+OVERLAY_TEXT="البث بكرا بيكون في اليوتيوب الرابط في البايو"   
 OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            
 OVERLAY_INTERVAL_MIN="5"          
 OVERLAY_DURATION_SEC="0"         
-OVERLAY_Y_POS="40"                
+OVERLAY_Y_POS="20"                
 
 build_overlay_filter() {
     [ "$OVERLAY_MODE" = "A" ] || { echo ""; return; }

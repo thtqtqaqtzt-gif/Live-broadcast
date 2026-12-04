@@ -16,7 +16,7 @@ jobs:
       - name: جلب الملفات
         uses: actions/checkout@v4
 
-      - name: تثبيت الأدوات والخطوط (مقاوم للتعليق)
+      - name: تثبيت الأدوات والخطوط
         run: |
           set -euxo pipefail
           export DEBIAN_FRONTEND=noninteractive
@@ -37,9 +37,9 @@ jobs:
             echo "⚠️ محاولة ffmpeg $attempt فشلت/علّقت. إعادة محاولة بعد 5 ثوانٍ..."
             sleep 5
           done
-          [ "$install_ok" -eq 1 ] || { echo "❌ فشل تثبيت ffmpeg بعد 3 محاولات"; exit 1; }
+          [ "$install_ok" -eq 1 ] || { echo "❌ فشل تثبيت ffmpeg"; exit 1; }
 
-          # تمت إضافة مكتبات دعم اللغة العربية
+          # تثبيت مكتبات العربي
           pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink arabic_reshaper python-bidi
 
           mkdir -p ~/.fonts
@@ -58,9 +58,9 @@ jobs:
             sleep 19200
             gh workflow run main.yml --ref '${{ github.ref_name }}'
           " >/tmp/sched.log 2>&1 < /dev/null &
-          echo "✅ تم جدولة الرن التالي بعد 19200 ثانية"
+          echo "✅ تم جدولة الرن التالي"
 
-      - name: تشغيل البث مع التسليم والتسلّم
+      - name: تشغيل البث
         env:
           RESTREAM_KEY: 're_12688978_event4bf619a154df42af8e26e9da0d357d80'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

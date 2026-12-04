@@ -2,7 +2,7 @@
 set +m
 
 # ═══════════════════════════════════════════════════
-#  SXB Broadcast — Zero Gap Relay (Persistent Output)
+#  SXB Broadcast — Zero Gap Relay (V19 Final Fix)
 # ═══════════════════════════════════════════════════
 
 STREAMER="DRB7H"
@@ -89,7 +89,6 @@ bg = Image.alpha_composite(bg, grid)
 
 d = ImageDraw.Draw(bg)
 
-# 3. الشعار
 try:
     req = urllib.request.Request(LOGO_URL, headers={"User-Agent": "Mozilla/5.0"})
     logo = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=10).read())).convert("RGBA")
@@ -100,7 +99,6 @@ try:
     bg.alpha_composite(logo, ((W//2 - 175), logo_y))
 except Exception: pass
 
-# 4. النصوص (مرتبة في المنتصف)
 center_x = W // 2
 font_respect = load_font(FONT_EN, 100)
 d.text((center_x, 550), "RESPECT", font=font_respect, fill=(255, 255, 255, 255), anchor="mm")
@@ -119,11 +117,6 @@ PYEOF
 
     WORKDIR="$WORKDIR" STREAMER="$STREAMER" TITLE_AR="$TITLE_AR" SUBTITLE_AR="$SUBTITLE_AR" LOGO_URL="$LOGO_URL" python3 /tmp/make_ui.py
     
-    if [ ! -f "$WORKDIR/bg.png" ]; then
-        echo "❌ خطأ فادح: فشل تصميم شاشة الانتظار."
-        exit 1
-    fi
-    
     ffmpeg -y -hide_banner -loglevel warning -loop 1 -framerate 60 -i "$WORKDIR/bg.png" \
         -f lavfi -i "anullsrc=r=44100:cl=stereo" -t 4 \
         -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 120 -r 60 \
@@ -138,14 +131,11 @@ echo "🔍 البحث عن رنات قديمة شغالة..."
 OLD_RUNS=$(gh run list --workflow="main.yml" --status=in_progress --json databaseId --jq '.[].databaseId' 2>/dev/null | awk -v m="$GITHUB_RUN_ID" '$1 != m')
 
 if [ -n "$OLD_RUNS" ]; then
-    echo "⚠️ يوجد رن قديم نشط: $OLD_RUNS"
     for R in $OLD_RUNS; do
         timeout 10 gh run cancel "$R" 2>/dev/null || true
     done
     echo "⏳ انتظار 3 ثوانٍ لتحرير اتصال Restream..."
     sleep 3
-else
-    echo "✅ لا يوجد رن قديم. بدء البث مباشرة."
 fi
 
 # ═══════════════════════════════════════════════════
@@ -156,11 +146,7 @@ KEEPER_PID=""
 PRODUCER_PID=""
 
 stop_output() {
-    if [ -n "$PRODUCER_PID" ]; then
-        kill -TERM -"$PRODUCER_PID" 2>/dev/null
-        wait "$PRODUCER_PID" 2>/dev/null
-        PRODUCER_PID=""
-    fi
+    kill_producer
     if [ -n "$OUTPUT_PID" ]; then
         kill -TERM "$OUTPUT_PID" 2>/dev/null
         wait "$OUTPUT_PID" 2>/dev/null
@@ -177,17 +163,14 @@ stop_output() {
 
 kill_producer() {
     if [ -n "$PRODUCER_PID" ]; then
-        kill -TERM -"$PRODUCER_PID" 2>/dev/null
-        local i=0
-        while [ $i -lt 10 ]; do
-            kill -0 "$PRODUCER_PID" 2>/dev/null || break
-            sleep 0.1
-            i=$((i+1))
-        done
-        kill -KILL -"$PRODUCER_PID" 2>/dev/null
+        kill -TERM "$PRODUCER_PID" 2>/dev/null
+        sleep 1
+        kill -KILL "$PRODUCER_PID" 2>/dev/null
         wait "$PRODUCER_PID" 2>/dev/null
         PRODUCER_PID=""
     fi
+    # تنظيف أي عمليات streamlink أو ffmpeg متعلقة بهذا الستريمر عشان ما تتراكم
+    pkill -f "kick.com/$STREAMER" 2>/dev/null
 }
 
 start_output() {
@@ -229,8 +212,8 @@ start_output() {
 start_live_producer() {
     kill_producer
     echo "🔴 Starting Live Producer: $STREAMER"
-    setsid bash -c '
-        streamlink --http-header "User-Agent='"$UA"'" "https://kick.com/'"$STREAMER"'" best --stdout 2>/dev/null | \
+    (
+        streamlink --http-header "User-Agent=$UA" "https://kick.com/$STREAMER" best --stdout 2>/dev/null | \
         ffmpeg -hide_banner -loglevel warning -nostdin \
             -thread_queue_size 512 \
             -fflags +genpts+discardcorrupt \
@@ -238,8 +221,8 @@ start_live_producer() {
             -i pipe:0 \
             -c:v copy \
             -c:a aac -b:a 160k -ar 44100 -ac 2 \
-            -f mpegts "'"$FIFO"'"
-    ' >/tmp/prod.log 2>&1 &
+            -f mpegts "$FIFO"
+    ) >/tmp/prod.log 2>&1 &
     PRODUCER_PID=$!
 }
 
@@ -247,14 +230,14 @@ start_standby_producer() {
     local REMAINING=$1
     kill_producer
     echo "⏳ Starting Standby Producer (Remaining: $REMAINING)"
-    setsid bash -c '
+    (
         ffmpeg -hide_banner -loglevel warning -nostdin \
-            -re -stream_loop -1 -i "'"$WORKDIR/standby.ts"'" \
-            -vf "drawtext=fontfile='"$HOME"'/.fonts/Orbitron-Bold.ttf:text='"'"'%{eif\:floor('"$REMAINING"'-t)/60\:d\:2}\:%{eif\:mod('"$REMAINING"'-t\,60)\:d\:2}'"'"':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5" \
+            -re -stream_loop -1 -i "$WORKDIR/standby.ts" \
+            -vf "drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5" \
             -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -pix_fmt yuv420p -g 60 -r 30 \
             -c:a aac -b:a 128k -ar 44100 -ac 2 \
-            -f mpegts "'"$FIFO"'"
-    ' >/tmp/prod.log 2>&1 &
+            -f mpegts "$FIFO"
+    ) >/tmp/prod.log 2>&1 &
     PRODUCER_PID=$!
 }
 
@@ -271,9 +254,11 @@ trap 'stop_output; exit 0' INT TERM
 
 while true; do
     NOW=$(date +%s)
-    URL=$(timeout 10 streamlink --http-header "User-Agent=$UA" "https://kick.com/$STREAMER" best --stream-url 2>/dev/null | grep -m1 "^http")
+    
+    # فحص حالة الستريمر عبر API كيك (أسرع وأدق)
+    IS_LIVE=$(curl -s -m 5 -A "$UA" "https://kick.com/api/v2/channels/$STREAMER" | grep -o '"is_live":true')
 
-    if [ -n "$URL" ]; then
+    if [ -n "$IS_LIVE" ]; then
         OFFLINE_START=0
         if [ -z "$OUTPUT_PID" ] || ! kill -0 "$OUTPUT_PID" 2>/dev/null; then
             start_output

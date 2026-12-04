@@ -39,7 +39,8 @@ jobs:
           done
           [ "$install_ok" -eq 1 ] || { echo "❌ فشل تثبيت ffmpeg بعد 3 محاولات"; exit 1; }
 
-          pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink
+          # تثبيت المكتبات الإضافية للعربي
+          pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink arabic_reshaper python-bidi
 
           # تحميل الخطوط (Changa للعربي و Orbitron للإنجليزي)
           mkdir -p ~/.fonts

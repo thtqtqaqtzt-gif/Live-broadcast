@@ -6,7 +6,7 @@ set +m
 # ═══════════════════════════════════════════════════
 
 STREAMER="DRB7H"
-TITLE_AR="بث دربحه "
+TITLE_AR="بث كرفان دربحه"
 SUBTITLE_AR="تكبيس عشان البث يستمر وما ينحضر"
 LOGO_URL="https://h.top4top.io/p_3966xt60d0.png"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -22,12 +22,12 @@ mkdir -p "$WORKDIR"
 #  ⭐ إعدادات النص العلوي (Overlay Text)
 # ═══════════════════════════════════════════════════
 OVERLAY_MODE="A"                  
-OVERLAY_TEXT="بث دربحه بكرا بيكون في اليوتيوب الرابط في البايو"   
+OVERLAY_TEXT="البث بكرا بيكون في اليوتيوب الرابط في البايو"   
 OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            
 OVERLAY_INTERVAL_MIN="5"          
 OVERLAY_DURATION_SEC="0"         
-OVERLAY_Y_POS="20"                
+OVERLAY_Y_POS="15"                
 
 build_overlay_filter() {
     [ "$OVERLAY_MODE" = "A" ] || { echo ""; return; }
@@ -62,21 +62,21 @@ SUBTITLE = os.environ.get("SUBTITLE_AR", "جاري الانتظار...")
 STREAMER = os.environ.get("STREAMER", "w1pey")
 LOGO_URL = os.environ.get("LOGO_URL", "https://h.top4top.io/p_3966xt60d0.png")
 
-# دالة عشان ترتب العربي
-def rtl(text):
+# دالة لترتيب العربي
+def ar(text):
     return get_display(arabic_reshaper.reshape(text))
 
-def load_font(path, size, weight=700):
+def load_font(path, size):
     try:
-        font = ImageFont.truetype(path, size)
-        return font
-    except: return ImageFont.load_default()
+        return ImageFont.truetype(path, size)
+    except:
+        return ImageFont.load_default()
 
 # 1. الخلفية
 bg = Image.new("RGB", (W, H), (10, 10, 15))
 d = ImageDraw.Draw(bg)
 
-# 2. البنفسجي المتدرج (النيون) في الأسفل واليمين
+# 2. البنفسجي المتدرج
 glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(glow)
 gd.ellipse([W - 1400, H - 1400, W + 400, H + 400], fill=(80, 0, 150, 220))
@@ -85,7 +85,7 @@ glow = glow.filter(ImageFilter.GaussianBlur(280))
 bg = bg.convert("RGBA")
 bg = Image.alpha_composite(bg, glow)
 
-# شبكة خفيفة
+# شبكة
 grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(grid)
 for x in range(0, W, 120): gd.line([(x,0),(x,H)], fill=(255, 255, 255, 8), width=1)
@@ -94,26 +94,24 @@ bg = Image.alpha_composite(bg, grid)
 
 # 3. النصوص
 right_x = W - 180
+d = ImageDraw.Draw(bg)
 
-font_respect = load_font(FONT_EN, 160, 900)
-t_img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-ImageDraw.Draw(t_img).text((right_x, 300), "RESPECT", font=font_respect, fill=(255, 255, 255, 255), anchor="rm")
-bg = Image.alpha_composite(bg, t_img.filter(ImageFilter.GaussianBlur(20)))
-bg = Image.alpha_composite(bg, t_img)
+font_respect = load_font(FONT_EN, 160)
+d.text((right_x, 200), "RESPECT", font=font_respect, fill=(255, 255, 255, 255), anchor="rm", direction="ltr")
 
-font_arabic = load_font(FONT_AR, 90, 700)
-ImageDraw.Draw(bg).text((right_x, 440), rtl("ريسبكت"), font=font_arabic, fill=(255, 255, 255, 255), anchor="rm")
+font_arabic = load_font(FONT_AR, 90)
+d.text((right_x, 360), ar("ريسبكت"), font=font_arabic, fill=(255, 255, 255, 255), anchor="rm")
 
-font_title = load_font(FONT_AR, 60, 900)
-ImageDraw.Draw(bg).text((right_x, 580), rtl(TITLE), font=font_title, fill=(212, 179, 255, 255), anchor="rm")
+font_title = load_font(FONT_AR, 60)
+d.text((right_x, 480), ar(TITLE), font=font_title, fill=(212, 179, 255, 255), anchor="rm")
 
-font_sub = load_font(FONT_AR, 40, 500)
-ImageDraw.Draw(bg).text((right_x, 660), rtl(SUBTITLE), font=font_sub, fill=(200, 200, 200, 200), anchor="rm")
+font_sub = load_font(FONT_AR, 40)
+d.text((right_x, 560), ar(SUBTITLE), font=font_sub, fill=(200, 200, 200, 200), anchor="rm")
 
-font_streamer = load_font(FONT_EN, 100, 900)
-ImageDraw.Draw(bg).text((right_x, 820), STREAMER, font=font_streamer, fill=(255, 120, 255, 255), anchor="rm")
+font_streamer = load_font(FONT_EN, 100)
+d.text((right_x, 720), STREAMER, font=font_streamer, fill=(255, 120, 255, 255), anchor="rm")
 
-# 4. الشعار (في المنتصف)
+# 4. الشعار
 try:
     req = urllib.request.Request(LOGO_URL, headers={"User-Agent": "Mozilla/5.0"})
     logo = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=10).read())).convert("RGBA")
@@ -124,27 +122,17 @@ try:
 except Exception: pass
 
 bg.convert("RGB").save(f"{WORKDIR}/bg.png")
+print("UI Generated!")
 PYEOF
 
     WORKDIR="$WORKDIR" STREAMER="$STREAMER" TITLE_AR="$TITLE_AR" SUBTITLE_AR="$SUBTITLE_AR" LOGO_URL="$LOGO_URL" python3 /tmp/make_ui.py
     
-    # التحقق من نجاح إنشاء الصورة
-    if [ ! -f "$WORKDIR/bg.png" ]; then
-        echo "❌ خطأ فادح: فشل إنشاء صورة الخلفية، إيقاف."
-        exit 1
-    fi
-    
+    # توليد فيديو الانتظار
     ffmpeg -y -hide_banner -loglevel warning -loop 1 -framerate 60 -i "$WORKDIR/bg.png" \
         -f lavfi -i "anullsrc=r=44100:cl=stereo" -t 4 \
         -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 120 -r 60 \
         -c:a aac -b:a 128k -ar 44100 -ac 2 -shortest \
         -f mpegts "$WORKDIR/standby.ts"
-        
-    # التحقق من نجاح إنشاء فيديو الانتظار
-    if [ ! -f "$WORKDIR/standby.ts" ]; then
-        echo "❌ خطأ فادح: فشل إنشاء فيديو الانتظار، إيقاف."
-        exit 1
-    fi
 fi
 
 # ═══════════════════════════════════════════════════
@@ -260,6 +248,8 @@ while true; do
 
         if [ -z "$STANDBY_PID" ] || ! kill -0 "$STANDBY_PID" 2>/dev/null; then
             stream_standby "$REMAINING"
+            # انتظار بسيط عشان ما يدخل في حلقة مفرغة إذا صار خطأ
+            sleep 3 
         fi
 
         sleep 5

@@ -59,10 +59,9 @@ FONT_AR = os.path.expanduser("~/.fonts/Changa-Bold.ttf")
 FONT_EN = os.path.expanduser("~/.fonts/Orbitron-Bold.ttf")
 TITLE = os.environ.get("TITLE_AR", "توقف البث")
 SUBTITLE = os.environ.get("SUBTITLE_AR", "جاري الانتظار...")
-STREAMER = os.environ.get("STREAMER", "w1pey")
+STREAMER = os.environ.get("STREAMER", "DRB7H")
 LOGO_URL = os.environ.get("LOGO_URL", "https://h.top4top.io/p_3966xt60d0.png")
 
-# دالة لترتيب العربي
 def ar(text):
     return get_display(arabic_reshaper.reshape(text))
 
@@ -72,11 +71,8 @@ def load_font(path, size):
     except:
         return ImageFont.load_default()
 
-# 1. الخلفية
 bg = Image.new("RGB", (W, H), (10, 10, 15))
-d = ImageDraw.Draw(bg)
 
-# 2. البنفسجي المتدرج
 glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(glow)
 gd.ellipse([W - 1400, H - 1400, W + 400, H + 400], fill=(80, 0, 150, 220))
@@ -85,19 +81,18 @@ glow = glow.filter(ImageFilter.GaussianBlur(280))
 bg = bg.convert("RGBA")
 bg = Image.alpha_composite(bg, glow)
 
-# شبكة
 grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(grid)
 for x in range(0, W, 120): gd.line([(x,0),(x,H)], fill=(255, 255, 255, 8), width=1)
 for y in range(0, H, 120): gd.line([(0,y),(W,y)], fill=(255, 255, 255, 8), width=1)
 bg = Image.alpha_composite(bg, grid)
 
-# 3. النصوص
 right_x = W - 180
 d = ImageDraw.Draw(bg)
 
+# تم إزالة direction="ltr" من هنا
 font_respect = load_font(FONT_EN, 160)
-d.text((right_x, 200), "RESPECT", font=font_respect, fill=(255, 255, 255, 255), anchor="rm", direction="ltr")
+d.text((right_x, 200), "RESPECT", font=font_respect, fill=(255, 255, 255, 255), anchor="rm")
 
 font_arabic = load_font(FONT_AR, 90)
 d.text((right_x, 360), ar("ريسبكت"), font=font_arabic, fill=(255, 255, 255, 255), anchor="rm")
@@ -111,7 +106,6 @@ d.text((right_x, 560), ar(SUBTITLE), font=font_sub, fill=(200, 200, 200, 200), a
 font_streamer = load_font(FONT_EN, 100)
 d.text((right_x, 720), STREAMER, font=font_streamer, fill=(255, 120, 255, 255), anchor="rm")
 
-# 4. الشعار
 try:
     req = urllib.request.Request(LOGO_URL, headers={"User-Agent": "Mozilla/5.0"})
     logo = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=10).read())).convert("RGBA")
@@ -127,7 +121,12 @@ PYEOF
 
     WORKDIR="$WORKDIR" STREAMER="$STREAMER" TITLE_AR="$TITLE_AR" SUBTITLE_AR="$SUBTITLE_AR" LOGO_URL="$LOGO_URL" python3 /tmp/make_ui.py
     
-    # توليد فيديو الانتظار
+    # التحقق من نجاح إنشاء الصورة قبل إكمال السكربت (عشان ما يدخل بحلقة مفرغة)
+    if [ ! -f "$WORKDIR/bg.png" ]; then
+        echo "❌ خطأ فادح: فشل تصميم شاشة الانتظار."
+        exit 1
+    fi
+    
     ffmpeg -y -hide_banner -loglevel warning -loop 1 -framerate 60 -i "$WORKDIR/bg.png" \
         -f lavfi -i "anullsrc=r=44100:cl=stereo" -t 4 \
         -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 120 -r 60 \
@@ -248,7 +247,6 @@ while true; do
 
         if [ -z "$STANDBY_PID" ] || ! kill -0 "$STANDBY_PID" 2>/dev/null; then
             stream_standby "$REMAINING"
-            # انتظار بسيط عشان ما يدخل في حلقة مفرغة إذا صار خطأ
             sleep 3 
         fi
 

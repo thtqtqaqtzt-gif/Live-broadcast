@@ -2,7 +2,7 @@
 set +m
 
 # ═══════════════════════════════════════════════════
-#  SXB Broadcast — Zero Gap Relay (V20 Stable)
+#  SXB Broadcast — V21 (Direct Pipe - Bulletproof)
 # ═══════════════════════════════════════════════════
 
 STREAMER="DRB7H"
@@ -16,13 +16,12 @@ RESTREAM_KEY="${RESTREAM_KEY:-re_12688978_event4bf619a154df42af8e26e9da0d357d80}
 
 RESTREAM_URL="rtmp://live.restream.io/live/$RESTREAM_KEY"
 WORKDIR="/tmp/standby_sxb"
-FIFO="/tmp/relay.ts"
 mkdir -p "$WORKDIR"
 
 # ═══════════════════════════════════════════════════
-#  ⭐ إعدادات النص العلوي (تم إيقافه عشان الاستقرار)
+#  ⭐ إعدادات النص العلوي
 # ═══════════════════════════════════════════════════
-OVERLAY_MODE="B"  # B = إيقاف النص عشان ما يعلق السيرفر ويريح المعالج                 
+OVERLAY_MODE="A"  # إذا صار تعليق، خله B عشان يطفي النص ويرتاح السيرفر
 OVERLAY_TEXT="البث بكرا بيكون في اليوتيوب الرابط في البايو"   
 OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            
@@ -139,114 +138,66 @@ if [ -n "$OLD_RUNS" ]; then
 fi
 
 # ═══════════════════════════════════════════════════
-#  Zero Gap Core Functions
+#  دوال البث
 # ═══════════════════════════════════════════════════
-OUTPUT_PID=""
-KEEPER_PID=""
-PRODUCER_PID=""
+LIVE_PID=""
+STANDBY_PID=""
 
-stop_output() {
-    kill_producer
-    if [ -n "$OUTPUT_PID" ]; then
-        kill -TERM "$OUTPUT_PID" 2>/dev/null
-        wait "$OUTPUT_PID" 2>/dev/null
-        OUTPUT_PID=""
+kill_all() {
+    if [ -n "$STANDBY_PID" ]; then
+        kill -TERM "$STANDBY_PID" 2>/dev/null
+        wait "$STANDBY_PID" 2>/dev/null
+        STANDBY_PID=""
     fi
-    if [ -n "$KEEPER_PID" ]; then
-        kill -TERM "$KEEPER_PID" 2>/dev/null
-        wait "$KEEPER_PID" 2>/dev/null
-        KEEPER_PID=""
-    fi
-    rm -f "$FIFO"
-    echo "🛑 Output stopped"
+    # إغلاق أي عملية معلقة تابعة للسكربت
+    pkill -P $$ 2>/dev/null
 }
 
-kill_producer() {
-    if [ -n "$PRODUCER_PID" ]; then
-        kill -TERM "$PRODUCER_PID" 2>/dev/null
-        sleep 1
-        kill -KILL "$PRODUCER_PID" 2>/dev/null
-        wait "$PRODUCER_PID" 2>/dev/null
-        PRODUCER_PID=""
-    fi
-    pkill -f "kick.com/$STREAMER" 2>/dev/null
-}
-
-start_output() {
-    stop_output
-    rm -f "$FIFO"
-    mkfifo "$FIFO"
-
-    sleep infinity > "$FIFO" &
-    KEEPER_PID=$!
+stream_live() {
+    echo "🔴 بث مباشر: $STREAMER"
 
     local OVERLAY_FILTER
     OVERLAY_FILTER=$(build_overlay_filter)
 
-    echo "🎬 Starting Output (Zero-CPU Copy Mode)..."
-    # بدون نص، نستخدم copy مباشرة لريستريم بدون تعديل
-    if [ -z "$OVERLAY_FILTER" ]; then
-        ffmpeg -hide_banner -loglevel warning -nostdin \
-            -thread_queue_size 512 \
-            -fflags +genpts+discardcorrupt \
-            -err_detect ignore_err \
-            -f mpegts -i "$FIFO" \
-            -c:v copy \
-            -c:a aac -b:a 160k -ar 44100 -ac 2 \
-            -max_muxing_queue_size 4096 -flvflags no_duration_filesize \
-            -f flv "$RESTREAM_URL" >/tmp/out.log 2>&1 &
-    else
-        ffmpeg -hide_banner -loglevel warning -nostdin \
-            -thread_queue_size 512 \
-            -fflags +genpts+discardcorrupt \
-            -err_detect ignore_err \
-            -f mpegts -i "$FIFO" \
-            -vf "$OVERLAY_FILTER" \
-            -c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -pix_fmt yuv420p -g 60 \
-            -c:a aac -b:a 160k -ar 44100 -ac 2 \
-            -max_muxing_queue_size 4096 -flvflags no_duration_filesize \
-            -f flv "$RESTREAM_URL" >/tmp/out.log 2>&1 &
+    local VF="scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
+    if [ -n "$OVERLAY_FILTER" ]; then
+        VF="$VF,$OVERLAY_FILTER"
     fi
-    
-    OUTPUT_PID=$!
-    sleep 3
-    if kill -0 "$OUTPUT_PID" 2>/dev/null; then
-        echo "✅ Output connected"
-    else
-        echo "⚠️ Output failed to start!"
-    fi
+
+    streamlink --http-header "User-Agent=$UA" "https://kick.com/$STREAMER" best --stdout 2>/dev/null | \
+    ffmpeg -hide_banner -loglevel warning -nostdin \
+        -thread_queue_size 512 \
+        -fflags +genpts+discardcorrupt \
+        -err_detect ignore_err \
+        -i pipe:0 \
+        -vf "$VF" \
+        -c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -pix_fmt yuv420p -g 60 -maxrate 8000k -bufsize 16000k \
+        -af "volume=1.1,alimiter=limit=0.95" \
+        -c:a aac -b:a 160k -ar 44100 -ac 2 \
+        -max_muxing_queue_size 4096 -flvflags no_duration_filesize \
+        -f flv "$RESTREAM_URL"
 }
 
-start_live_producer() {
-    kill_producer
-    echo "🔴 Starting Live Producer: $STREAMER"
-    (
-        streamlink --http-header "User-Agent=$UA" "https://kick.com/$STREAMER" best --stdout 2>/dev/null | \
-        ffmpeg -hide_banner -loglevel warning -nostdin \
-            -thread_queue_size 512 \
-            -fflags +genpts+discardcorrupt \
-            -err_detect ignore_err \
-            -i pipe:0 \
-            -c:v copy \
-            -c:a aac -b:a 160k -ar 44100 -ac 2 \
-            -f mpegts "$FIFO"
-    ) >/tmp/prod.log 2>&1 &
-    PRODUCER_PID=$!
-}
-
-start_standby_producer() {
+stream_standby_bg() {
     local REMAINING=$1
-    kill_producer
-    echo "⏳ Starting Standby Producer (Remaining: $REMAINING)"
-    (
-        ffmpeg -hide_banner -loglevel warning -nostdin \
-            -re -stream_loop -1 -i "$WORKDIR/standby.ts" \
-            -vf "drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5" \
-            -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -pix_fmt yuv420p -g 60 -r 30 \
-            -c:a aac -b:a 128k -ar 44100 -ac 2 \
-            -f mpegts "$FIFO"
-    ) >/tmp/prod.log 2>&1 &
-    PRODUCER_PID=$!
+    echo "⏳ إرسال شاشة الانتظار (الوقت المتبقي: $REMAINING ثانية)..."
+
+    local OVERLAY_FILTER
+    OVERLAY_FILTER=$(build_overlay_filter)
+
+    local FULL_VF="drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5"
+
+    if [ -n "$OVERLAY_FILTER" ]; then
+        FULL_VF="$FULL_VF,$OVERLAY_FILTER"
+    fi
+
+    ffmpeg -hide_banner -loglevel warning -nostdin \
+        -re -stream_loop -1 -i "$WORKDIR/standby.ts" \
+        -vf "$FULL_VF" \
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 60 -r 30 -threads 1 \
+        -c:a aac -b:a 128k -ar 44100 -ac 2 \
+        -f flv "$RESTREAM_URL" >/tmp/standby.log 2>&1 &
+    STANDBY_PID=$!
 }
 
 # ═══════════════════════════════════════════════════
@@ -258,7 +209,7 @@ OFFLINE_START=0
 MAX_OFFLINE=1800
 CURRENT_MODE=""
 
-trap 'stop_output; exit 0' INT TERM
+trap 'kill_all; exit 0' INT TERM
 
 while true; do
     NOW=$(date +%s)
@@ -267,43 +218,51 @@ while true; do
 
     if [ -n "$IS_LIVE" ]; then
         OFFLINE_START=0
-        if [ -z "$OUTPUT_PID" ] || ! kill -0 "$OUTPUT_PID" 2>/dev/null; then
-            start_output
-        fi
         if [ "$CURRENT_MODE" != "LIVE" ]; then
-            start_live_producer
+            kill_all
             CURRENT_MODE="LIVE"
-        elif [ -z "$PRODUCER_PID" ] || ! kill -0 "$PRODUCER_PID" 2>/dev/null; then
-            echo "⚠️ Live producer died unexpectedly, restarting..."
-            start_live_producer
-        fi
-        sleep 5
-    else
-        if [ "$OFFLINE_START" -eq 0 ]; then
-            OFFLINE_START=$NOW
-        fi
-        ELAPSED=$((NOW - OFFLINE_START))
-        REMAINING=$((MAX_OFFLINE - ELAPSED))
-        
-        if [ "$REMAINING" -le 0 ]; then
-            if [ "$CURRENT_MODE" != "DEAD" ]; then
-                echo "🛑 Streamer offline for 30 minutes. Stopping RTMP."
-                stop_output
-                CURRENT_MODE="DEAD"
-            fi
-            sleep 30
+            stream_live
+            echo "⚠️ انقطع البث. إعادة المحاولة بعد 3 ثواني..."
+            sleep 3
         else
-            if [ -z "$OUTPUT_PID" ] || ! kill -0 "$OUTPUT_PID" 2>/dev/null; then
-                start_output
+            stream_live
+            sleep 3
+        fi
+    else
+        if [ "$CURRENT_MODE" = "LIVE" ]; then
+            kill_all
+            OFFLINE_START=$NOW
+            CURRENT_MODE=""
+            echo "📴 الستريمر طفى بثه."
+        fi
+
+        if [ "$OFFLINE_START" -eq 0 ]; then
+            if [ "$CURRENT_MODE" != "INIT_OFFLINE" ]; then
+                echo "💤 في انتظار بدء البث (لا يتم إرسال شي)..."
+                kill_all
+                CURRENT_MODE="INIT_OFFLINE"
             fi
-            if [ "$CURRENT_MODE" != "STANDBY" ]; then
-                start_standby_producer "$REMAINING"
-                CURRENT_MODE="STANDBY"
-            elif [ -z "$PRODUCER_PID" ] || ! kill -0 "$PRODUCER_PID" 2>/dev/null; then
-                echo "⚠️ Standby producer died, restarting..."
-                start_standby_producer "$REMAINING"
+            sleep 10
+        else
+            REMAINING=$((MAX_OFFLINE - (NOW - OFFLINE_START)))
+            if [ "$REMAINING" -le 0 ]; then
+                if [ "$CURRENT_MODE" != "DEAD" ]; then
+                    echo "🛑 الستريمر طافي منذ 30 دقيقة. قطع الإرسال."
+                    kill_all
+                    CURRENT_MODE="DEAD"
+                fi
+                sleep 10
+            else
+                if [ "$CURRENT_MODE" != "STANDBY" ]; then
+                    kill_all
+                    stream_standby_bg "$REMAINING"
+                    CURRENT_MODE="STANDBY"
+                elif [ -z "$STANDBY_PID" ] || ! kill -0 "$STANDBY_PID" 2>/dev/null; then
+                    echo "⚠️ شاشة الانتظار توقفت. إعادة التشغيل..."
+                    stream_standby_bg "$REMAINING"
+                fi
+                sleep 10
             fi
-            sleep 5
         fi
     fi
 done

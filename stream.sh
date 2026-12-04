@@ -5,8 +5,8 @@ set +m
 #  SXB Broadcast — Infinite Handoff (3s Gap)
 # ═══════════════════════════════════════════════════
 
-STREAMER="drb7h"
-TITLE_AR="بث كرفان دربحه"
+STREAMER="DRB7H"
+TITLE_AR="بث دربحه "
 SUBTITLE_AR="تكبيس عشان البث يستمر وما ينحضر"
 LOGO_URL="https://h.top4top.io/p_3966xt60d0.png"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -22,7 +22,7 @@ mkdir -p "$WORKDIR"
 #  ⭐ إعدادات النص العلوي (Overlay Text)
 # ═══════════════════════════════════════════════════
 OVERLAY_MODE="A"                  
-OVERLAY_TEXT="البث بكرا بيكون في اليوتيوب الرابط في البايو"   
+OVERLAY_TEXT="بث دربحه بكرا بيكون في اليوتيوب الرابط في البايو"   
 OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            
 OVERLAY_INTERVAL_MIN="5"          
@@ -41,7 +41,6 @@ build_overlay_filter() {
     local tf="$WORKDIR/overlay.txt"
     printf '%s' "$OVERLAY_TEXT" > "$tf"
 
-    # تم تغيير الخط إلى Changa-Bold.ttf
     echo "drawtext=fontfile=$HOME/.fonts/Changa-Bold.ttf:textfile='$tf':fontcolor=${OVERLAY_COLOR:-white}:fontsize=${OVERLAY_FONT_SIZE:-60}:x=(w-text_w)/2:y=${OVERLAY_Y_POS:-80}:borderw=3:bordercolor=black@0.8:shadowx=2:shadowy=2:shadowcolor=black@0.6:text_shaping=1:enable='$enable'"
 }
 
@@ -51,16 +50,21 @@ if [ ! -f "$WORKDIR/standby.ts" ]; then
     cat > /tmp/make_ui.py <<'PYEOF'
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import urllib.request, io, os
+import arabic_reshaper
+from bidi.algorithm import get_display
 
 W, H = 1920, 1080
 WORKDIR = os.environ["WORKDIR"]
-# تم تغيير الخط إلى Changa-Bold.ttf
 FONT_AR = os.path.expanduser("~/.fonts/Changa-Bold.ttf")
 FONT_EN = os.path.expanduser("~/.fonts/Orbitron-Bold.ttf")
 TITLE = os.environ.get("TITLE_AR", "توقف البث")
 SUBTITLE = os.environ.get("SUBTITLE_AR", "جاري الانتظار...")
 STREAMER = os.environ.get("STREAMER", "w1pey")
 LOGO_URL = os.environ.get("LOGO_URL", "https://h.top4top.io/p_3966xt60d0.png")
+
+# دالة عشان ترتب العربي
+def rtl(text):
+    return get_display(arabic_reshaper.reshape(text))
 
 def load_font(path, size, weight=700):
     try:
@@ -98,13 +102,13 @@ bg = Image.alpha_composite(bg, t_img.filter(ImageFilter.GaussianBlur(20)))
 bg = Image.alpha_composite(bg, t_img)
 
 font_arabic = load_font(FONT_AR, 90, 700)
-ImageDraw.Draw(bg).text((right_x, 440), "ريسبكت", font=font_arabic, fill=(255, 255, 255, 255), anchor="rm", direction="rtl")
+ImageDraw.Draw(bg).text((right_x, 440), rtl("ريسبكت"), font=font_arabic, fill=(255, 255, 255, 255), anchor="rm")
 
 font_title = load_font(FONT_AR, 60, 900)
-ImageDraw.Draw(bg).text((right_x, 580), TITLE, font=font_title, fill=(212, 179, 255, 255), anchor="rm", direction="rtl")
+ImageDraw.Draw(bg).text((right_x, 580), rtl(TITLE), font=font_title, fill=(212, 179, 255, 255), anchor="rm")
 
 font_sub = load_font(FONT_AR, 40, 500)
-ImageDraw.Draw(bg).text((right_x, 660), SUBTITLE, font=font_sub, fill=(200, 200, 200, 200), anchor="rm", direction="rtl")
+ImageDraw.Draw(bg).text((right_x, 660), rtl(SUBTITLE), font=font_sub, fill=(200, 200, 200, 200), anchor="rm")
 
 font_streamer = load_font(FONT_EN, 100, 900)
 ImageDraw.Draw(bg).text((right_x, 820), STREAMER, font=font_streamer, fill=(255, 120, 255, 255), anchor="rm")
@@ -123,11 +127,24 @@ bg.convert("RGB").save(f"{WORKDIR}/bg.png")
 PYEOF
 
     WORKDIR="$WORKDIR" STREAMER="$STREAMER" TITLE_AR="$TITLE_AR" SUBTITLE_AR="$SUBTITLE_AR" LOGO_URL="$LOGO_URL" python3 /tmp/make_ui.py
+    
+    # التحقق من نجاح إنشاء الصورة
+    if [ ! -f "$WORKDIR/bg.png" ]; then
+        echo "❌ خطأ فادح: فشل إنشاء صورة الخلفية، إيقاف."
+        exit 1
+    fi
+    
     ffmpeg -y -hide_banner -loglevel warning -loop 1 -framerate 60 -i "$WORKDIR/bg.png" \
         -f lavfi -i "anullsrc=r=44100:cl=stereo" -t 4 \
         -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 120 -r 60 \
         -c:a aac -b:a 128k -ar 44100 -ac 2 -shortest \
         -f mpegts "$WORKDIR/standby.ts"
+        
+    # التحقق من نجاح إنشاء فيديو الانتظار
+    if [ ! -f "$WORKDIR/standby.ts" ]; then
+        echo "❌ خطأ فادح: فشل إنشاء فيديو الانتظار، إيقاف."
+        exit 1
+    fi
 fi
 
 # ═══════════════════════════════════════════════════
@@ -186,7 +203,6 @@ stream_standby() {
     local OVERLAY_FILTER
     OVERLAY_FILTER=$(build_overlay_filter)
 
-    # خط العداد Orbitron-Bold
     local FULL_VF="drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=w-tw-100:y=100:fontsize=70:fontcolor=red:box=1:boxcolor=black@0.5"
 
     if [ -n "$OVERLAY_FILTER" ]; then

@@ -2,7 +2,7 @@
 set +m
 
 # ═══════════════════════════════════════════════════
-#  SXB Broadcast — Zero Gap Relay (V19 Final Fix)
+#  SXB Broadcast — Zero Gap Relay (V20 Stable)
 # ═══════════════════════════════════════════════════
 
 STREAMER="DRB7H"
@@ -20,9 +20,9 @@ FIFO="/tmp/relay.ts"
 mkdir -p "$WORKDIR"
 
 # ═══════════════════════════════════════════════════
-#  ⭐ إعدادات النص العلوي
+#  ⭐ إعدادات النص العلوي (تم إيقافه عشان الاستقرار)
 # ═══════════════════════════════════════════════════
-OVERLAY_MODE="A"                  
+OVERLAY_MODE="B"  # B = إيقاف النص عشان ما يعلق السيرفر ويريح المعالج                 
 OVERLAY_TEXT="البث بكرا بيكون في اليوتيوب الرابط في البايو"   
 OVERLAY_COLOR="#8A2BE2"             
 OVERLAY_FONT_SIZE="45"            
@@ -169,7 +169,6 @@ kill_producer() {
         wait "$PRODUCER_PID" 2>/dev/null
         PRODUCER_PID=""
     fi
-    # تنظيف أي عمليات streamlink أو ffmpeg متعلقة بهذا الستريمر عشان ما تتراكم
     pkill -f "kick.com/$STREAMER" 2>/dev/null
 }
 
@@ -184,22 +183,31 @@ start_output() {
     local OVERLAY_FILTER
     OVERLAY_FILTER=$(build_overlay_filter)
 
-    local VF="scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
-    if [ -n "$OVERLAY_FILTER" ]; then
-        VF="$VF,$OVERLAY_FILTER"
+    echo "🎬 Starting Output (Zero-CPU Copy Mode)..."
+    # بدون نص، نستخدم copy مباشرة لريستريم بدون تعديل
+    if [ -z "$OVERLAY_FILTER" ]; then
+        ffmpeg -hide_banner -loglevel warning -nostdin \
+            -thread_queue_size 512 \
+            -fflags +genpts+discardcorrupt \
+            -err_detect ignore_err \
+            -f mpegts -i "$FIFO" \
+            -c:v copy \
+            -c:a aac -b:a 160k -ar 44100 -ac 2 \
+            -max_muxing_queue_size 4096 -flvflags no_duration_filesize \
+            -f flv "$RESTREAM_URL" >/tmp/out.log 2>&1 &
+    else
+        ffmpeg -hide_banner -loglevel warning -nostdin \
+            -thread_queue_size 512 \
+            -fflags +genpts+discardcorrupt \
+            -err_detect ignore_err \
+            -f mpegts -i "$FIFO" \
+            -vf "$OVERLAY_FILTER" \
+            -c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -pix_fmt yuv420p -g 60 \
+            -c:a aac -b:a 160k -ar 44100 -ac 2 \
+            -max_muxing_queue_size 4096 -flvflags no_duration_filesize \
+            -f flv "$RESTREAM_URL" >/tmp/out.log 2>&1 &
     fi
-
-    echo "🎬 Starting Output (Persistent Connection)..."
-    ffmpeg -hide_banner -loglevel warning -nostdin \
-        -thread_queue_size 512 \
-        -fflags +genpts+discardcorrupt \
-        -err_detect ignore_err \
-        -f mpegts -i "$FIFO" \
-        -vf "$VF" \
-        -c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -pix_fmt yuv420p -g 60 \
-        -c:a aac -b:a 160k -ar 44100 -ac 2 \
-        -max_muxing_queue_size 4096 -flvflags no_duration_filesize \
-        -f flv "$RESTREAM_URL" >/tmp/out.log 2>&1 &
+    
     OUTPUT_PID=$!
     sleep 3
     if kill -0 "$OUTPUT_PID" 2>/dev/null; then
@@ -255,7 +263,6 @@ trap 'stop_output; exit 0' INT TERM
 while true; do
     NOW=$(date +%s)
     
-    # فحص حالة الستريمر عبر API كيك (أسرع وأدق)
     IS_LIVE=$(curl -s -m 5 -A "$UA" "https://kick.com/api/v2/channels/$STREAMER" | grep -o '"is_live":true')
 
     if [ -n "$IS_LIVE" ]; then

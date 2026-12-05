@@ -3,6 +3,10 @@ name: DRB7H Legendary Broadcast
 on:
   workflow_dispatch:
 
+concurrency:
+  group: drb7h-stream
+  cancel-in-progress: true
+
 permissions:
   actions: write
   contents: read
@@ -21,11 +25,9 @@ jobs:
           set -euxo pipefail
           export DEBIAN_FRONTEND=noninteractive
 
-          # إيقاف التحديثات التلقائية لتفادي التعليق
           sudo systemctl stop apt-daily.service apt-daily-upgrade.service unattended-upgrades.service 2>/dev/null || true
           sudo systemctl kill --kill-who=all apt-daily.service apt-daily-upgrade.service unattended-upgrades.service 2>/dev/null || true
 
-          # تثبيت ffmpeg والمكتبات
           timeout 180 sudo -E apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o DPkg::Lock::Timeout=120 update -qq
           install_ok=0
           for attempt in 1 2 3; do
@@ -37,13 +39,16 @@ jobs:
           done
           [ "$install_ok" -eq 1 ] || { echo "❌ فشل تثبيت ffmpeg"; exit 1; }
 
-          # تثبيت مكتبات البايثون للعربي و streamlink
-          pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink arabic_reshaper python-bidi
+          pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink
 
-          # تحميل الخطوط (Changa للعربي و Orbitron للإنجليزي)
           mkdir -p ~/.fonts
           curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/changa/Changa-Bold.ttf" -o ~/.fonts/Changa-Bold.ttf
           curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/orbitron/static/Orbitron-Bold.ttf" -o ~/.fonts/Orbitron-Bold.ttf
+          
+          # التأكد من تحميل الخطوط
+          [ -f ~/.fonts/Changa-Bold.ttf ] || { echo "❌ فشل تحميل خط Changa"; exit 1; }
+          [ -f ~/.fonts/Orbitron-Bold.ttf ] || { echo "❌ فشل تحميل خط Orbitron"; exit 1; }
+          
           fc-cache -f >/dev/null 2>&1
 
       - name: Add Local Bin to PATH
@@ -57,7 +62,6 @@ jobs:
             sleep 19200
             gh workflow run main.yml --ref '${{ github.ref_name }}'
           " >/tmp/sched.log 2>&1 < /dev/null &
-          echo "✅ تم جدولة الرن التالي بنجاح"
 
       - name: Execute Broadcast Script
         env:

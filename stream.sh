@@ -2,7 +2,7 @@
 set +m
 
 # ═══════════════════════════════════════════════════
-#  DRB7H Broadcast — LEGENDARY V26 (Purple & Gold)
+#  DRB7H Broadcast — LEGENDARY V27 (No Squares)
 # ═══════════════════════════════════════════════════
 
 STREAMER="DRB7H"
@@ -19,34 +19,16 @@ mkdir -p "$WORKDIR"
 # ⬇️⬇️⬇️ مدة الانتظار (1800 ثانية = 30 دقيقة) ⬇️⬇️⬇️
 MAX_OFFLINE=1800 
 
-# ═══════════════════════════════════════════════════
-#  1. تصميم شاشة الانتظار (الأسطورة - بنفسجي وذهبي)
-# ═══════════════════════════════════════════════════
-if [ ! -f "$WORKDIR/standby.png" ]; then
-    echo "🎨 تصميم شاشة الانتظار (الأسطورة)..."
-    cat > /tmp/make_ui.py <<'PYEOF'
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
-import os
-import arabic_reshaper
-from bidi.algorithm import get_display
+# 1. تصميم الخلفية فقط (بدون نصوص) باستخدام بايثون
+if [ ! -f "$WORKDIR/standby_bg.png" ]; then
+    echo "🎨 تصميم الخلفية..."
+    cat > /tmp/make_bg.py <<'PYEOF'
+from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1920, 1080
-WORKDIR = os.environ["WORKDIR"]
-FONT_AR = os.path.expanduser("~/.fonts/Changa-Bold.ttf")
-FONT_EN = os.path.expanduser("~/.fonts/Orbitron-Bold.ttf")
-TITLE = os.environ.get("TITLE_AR", "بث كرفان دربحه")
-STREAMER = os.environ.get("STREAMER", "DRB7H")
+WORKDIR = "/tmp/standby_drb7h"
 
-def ar(text):
-    return get_display(arabic_reshaper.reshape(text))
-
-def load_font(path, size):
-    try:
-        return ImageFont.truetype(path, size)
-    except:
-        return ImageFont.load_default()
-
-# خلفية بنفسجية غامقة جداً
+# خلفية بنفسجية غامقة
 bg = Image.new("RGB", (W, H), (15, 0, 25))
 
 # توهج ذهبي فخم في الزوايا
@@ -58,32 +40,21 @@ glow = glow.filter(ImageFilter.GaussianBlur(300))
 bg = bg.convert("RGBA")
 bg = Image.alpha_composite(bg, glow)
 
-# شبكة خفيفة تعطي طابع التكنولوجيا
+# شبكة خفيفة
 grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(grid)
 for x in range(0, W, 100): gd.line([(x,0),(x,H)], fill=(255, 215, 0, 6), width=1)
 for y in range(0, H, 100): gd.line([(0,y),(W,y)], fill=(255, 215, 0, 6), width=1)
 bg = Image.alpha_composite(bg, grid)
 
-d = ImageDraw.Draw(bg)
-center_x = W // 2
-
-# اسم الستريمر (ذهبي لامع)
-font_streamer = load_font(FONT_EN, 160)
-d.text((center_x, H//2 - 100), STREAMER, font=font_streamer, fill=(255, 215, 0), anchor="mm")
-
-# العنوان العربي (أبيض ناصع)
-font_title = load_font(FONT_AR, 70)
-d.text((center_x, H//2 + 50), ar(TITLE), font=font_title, fill=(255, 255, 255), anchor="mm")
-
-# رسالة الانتظار (بنفسجي فاتح)
-font_sub = load_font(FONT_AR, 50)
-d.text((center_x, H//2 + 150), ar("جاري انتظار عودة البث..."), font=font_sub, fill=(200, 150, 255), anchor="mm")
-
-bg.convert("RGB").save(f"{WORKDIR}/standby.png")
+bg.convert("RGB").save(f"{WORKDIR}/standby_bg.png")
 PYEOF
-    WORKDIR="$WORKDIR" STREAMER="$STREAMER" TITLE_AR="$TITLE_AR" python3 /tmp/make_ui.py
+    python3 /tmp/make_bg.py
 fi
+
+# 2. إنشاء ملفات النصوص لقراءتها بواسطة ffmpeg
+echo "$TITLE_AR" > "$WORKDIR/title.txt"
+echo "جاري انتظار عودة البث..." > "$WORKDIR/sub.txt"
 
 # ═══════════════════════════════════════════════════
 #  منطق التشغيل (State Machine)
@@ -95,7 +66,6 @@ if [ -n "$OLD_RUNS" ]; then
 fi
 
 CURRENT_PID=""
-
 kill_stream() {
     if [ -n "$CURRENT_PID" ]; then
         kill -TERM "$CURRENT_PID" 2>/dev/null
@@ -124,10 +94,14 @@ start_live() {
 start_standby() {
     local REMAINING=$1
     echo "⏳ شاشة انتظار (متبقي: $REMAINING ثانية)..."
+    # ffmpeg يكتب كل النصوص هنا بدقة وبشكل مضمون 100%
     ffmpeg -hide_banner -loglevel warning -nostdin \
-        -re -loop 1 -i "$WORKDIR/standby.png" \
+        -re -loop 1 -i "$WORKDIR/standby_bg.png" \
         -f lavfi -i "anullsrc=r=44100:cl=stereo" \
-        -vf "drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=(w-text_w)/2:y=h-250:fontsize=100:fontcolor=#FFD700:box=1:boxcolor=black@0.5:boxborderw=20" \
+        -vf "drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='DRB7H':fontcolor=#FFD700:fontsize=160:x=(w-text_w)/2:y=(h/2)-150, \
+             drawtext=fontfile=$HOME/.fonts/Changa-Bold.ttf:textfile='$WORKDIR/title.txt':fontcolor=white:fontsize=70:x=(w-text_w)/2:y=(h/2)+50:text_shaping=1, \
+             drawtext=fontfile=$HOME/.fonts/Changa-Bold.ttf:textfile='$WORKDIR/sub.txt':fontcolor=#c084fc:fontsize=50:x=(w-text_w)/2:y=(h/2)+150:text_shaping=1, \
+             drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=(w-text_w)/2:y=h-250:fontsize=100:fontcolor=#FFD700:box=1:boxcolor=black@0.5:boxborderw=20" \
         -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -pix_fmt yuv420p -g 60 -r 30 \
         -c:a aac -b:a 128k -ar 44100 -ac 2 \
         -t "$REMAINING" -f flv "$RESTREAM_URL" >/dev/null 2>&1 &
@@ -137,7 +111,6 @@ start_standby() {
 echo "🚀 بدء المراقبة (الأسطورة)..."
 trap 'kill_stream; exit 0' INT TERM
 
-# التعديل الجوهري: تشغيل شاشة الانتظار فوراً عند بداية السكربت
 OFFLINE_START=$(date +%s)
 MODE="STANDBY"
 start_standby "$MAX_OFFLINE"
@@ -147,7 +120,6 @@ while true; do
     IS_LIVE=$(curl -s -m 5 -A "$UA" "https://kick.com/api/v2/channels/$STREAMER" | grep -o '"is_live":true')
 
     if [ -n "$IS_LIVE" ]; then
-        # الستريمر يبث حالياً
         OFFLINE_START=0
         if [ "$MODE" != "LIVE" ]; then
             kill_stream
@@ -159,9 +131,7 @@ while true; do
         fi
         sleep 5
     else
-        # الستريمر طافي
         if [ "$MODE" = "LIVE" ]; then
-            # كان يبث وطفى -> نبدأ العداد من جديد
             OFFLINE_START=$NOW
             kill_stream
             start_standby "$MAX_OFFLINE"
@@ -172,7 +142,6 @@ while true; do
             REMAINING=$((MAX_OFFLINE - ELAPSED))
             
             if [ "$REMAINING" -le 0 ]; then
-                # انتهى الوقت -> قطع الإرسال
                 kill_stream
                 MODE="DEAD"
                 echo "🛑 انتهت الـ 30 دقيقة. تم قطع الإرسال."
@@ -180,7 +149,6 @@ while true; do
                 start_standby "$REMAINING" 
             fi
         elif [ "$MODE" = "DEAD" ]; then
-            # نسكت تماماً ولا نرسل شي لريستريم لحد ما يرجع يبث
             sleep 10
         fi
         sleep 10

@@ -2,7 +2,7 @@
 set +m
 
 # ═══════════════════════════════════════════════════
-#  DRB7H Broadcast — LEGENDARY V27 (No Squares)
+#  DRB7H Broadcast — V28 (Sharp & Bold Edition)
 # ═══════════════════════════════════════════════════
 
 STREAMER="DRB7H"
@@ -16,10 +16,9 @@ RESTREAM_URL="rtmp://live.restream.io/live/$RESTREAM_KEY"
 WORKDIR="/tmp/standby_drb7h"
 mkdir -p "$WORKDIR"
 
-# ⬇️⬇️⬇️ مدة الانتظار (1800 ثانية = 30 دقيقة) ⬇️⬇️⬇️
 MAX_OFFLINE=1800 
 
-# 1. تصميم الخلفية فقط (بدون نصوص) باستخدام بايثون
+# 1. تصميم الخلفية فقط (بدون نصوص) 
 if [ ! -f "$WORKDIR/standby_bg.png" ]; then
     echo "🎨 تصميم الخلفية..."
     cat > /tmp/make_bg.py <<'PYEOF'
@@ -31,7 +30,7 @@ WORKDIR = "/tmp/standby_drb7h"
 # خلفية بنفسجية غامقة
 bg = Image.new("RGB", (W, H), (15, 0, 25))
 
-# توهج ذهبي فخم في الزوايا
+# توهج ذهبي
 glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(glow)
 gd.ellipse([-200, -200, 500, 500], fill=(255, 215, 0, 50)) 
@@ -40,7 +39,7 @@ glow = glow.filter(ImageFilter.GaussianBlur(300))
 bg = bg.convert("RGBA")
 bg = Image.alpha_composite(bg, glow)
 
-# شبكة خفيفة
+# شبكة
 grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 gd = ImageDraw.Draw(grid)
 for x in range(0, W, 100): gd.line([(x,0),(x,H)], fill=(255, 215, 0, 6), width=1)
@@ -52,7 +51,6 @@ PYEOF
     python3 /tmp/make_bg.py
 fi
 
-# 2. إنشاء ملفات النصوص لقراءتها بواسطة ffmpeg
 echo "$TITLE_AR" > "$WORKDIR/title.txt"
 echo "جاري انتظار عودة البث..." > "$WORKDIR/sub.txt"
 
@@ -79,7 +77,7 @@ kill_stream() {
 }
 
 start_live() {
-    echo "🔴 بث مباشر: $STREAMER (Zero-CPU Legendary Copy)"
+    echo "🔴 بث مباشر: $STREAMER"
     (
         streamlink --http-header "User-Agent=$UA" "https://kick.com/$STREAMER" best --stdout 2>/dev/null | \
         ffmpeg -hide_banner -loglevel warning -nostdin \
@@ -93,22 +91,21 @@ start_live() {
 
 start_standby() {
     local REMAINING=$1
-    echo "⏳ شاشة انتظار (متبقي: $REMAINING ثانية)..."
-    # ffmpeg يكتب كل النصوص هنا بدقة وبشكل مضمون 100%
+    echo "⏳ شاشة انتظار (الخط العريض)..."
     ffmpeg -hide_banner -loglevel warning -nostdin \
         -re -loop 1 -i "$WORKDIR/standby_bg.png" \
         -f lavfi -i "anullsrc=r=44100:cl=stereo" \
-        -vf "drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='DRB7H':fontcolor=#FFD700:fontsize=160:x=(w-text_w)/2:y=(h/2)-150, \
-             drawtext=fontfile=$HOME/.fonts/Changa-Bold.ttf:textfile='$WORKDIR/title.txt':fontcolor=white:fontsize=70:x=(w-text_w)/2:y=(h/2)+50:text_shaping=1, \
-             drawtext=fontfile=$HOME/.fonts/Changa-Bold.ttf:textfile='$WORKDIR/sub.txt':fontcolor=#c084fc:fontsize=50:x=(w-text_w)/2:y=(h/2)+150:text_shaping=1, \
-             drawtext=fontfile=$HOME/.fonts/Orbitron-Bold.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=(w-text_w)/2:y=h-250:fontsize=100:fontcolor=#FFD700:box=1:boxcolor=black@0.5:boxborderw=20" \
+        -vf "drawtext=fontfile=$HOME/.fonts/Orbitron-Black.ttf:text='DRB7H':fontcolor=#FFD700:fontsize=160:x=(w-text_w)/2:y=(h/2)-150:borderw=4:bordercolor=black, \
+             drawtext=fontfile=$HOME/.fonts/Cairo-Black.ttf:textfile='$WORKDIR/title.txt':fontcolor=white:fontsize=80:x=(w-text_w)/2:y=(h/2)+50:text_shaping=1:borderw=4:bordercolor=black, \
+             drawtext=fontfile=$HOME/.fonts/Cairo-Black.ttf:textfile='$WORKDIR/sub.txt':fontcolor=#c084fc:fontsize=60:x=(w-text_w)/2:y=(h/2)+180:text_shaping=1:borderw=4:bordercolor=black, \
+             drawtext=fontfile=$HOME/.fonts/Orbitron-Black.ttf:text='%{eif\:floor(${REMAINING}-t)/60\:d\:2}\:%{eif\:mod(${REMAINING}-t\,60)\:d\:2}':x=(w-text_w)/2:y=h-250:fontsize=110:fontcolor=#FFD700:box=1:boxcolor=black@0.5:boxborderw=20" \
         -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -pix_fmt yuv420p -g 60 -r 30 \
         -c:a aac -b:a 128k -ar 44100 -ac 2 \
         -t "$REMAINING" -f flv "$RESTREAM_URL" >/dev/null 2>&1 &
     CURRENT_PID=$!
 }
 
-echo "🚀 بدء المراقبة (الأسطورة)..."
+echo "🚀 بدء المراقبة..."
 trap 'kill_stream; exit 0' INT TERM
 
 OFFLINE_START=$(date +%s)
@@ -125,7 +122,7 @@ while true; do
             kill_stream
             start_live
             MODE="LIVE"
-            echo "🟢 الستريمر متصل! تحويل للبث المباشر..."
+            echo "🟢 الستريمر متصل!"
         elif ! kill -0 "$CURRENT_PID" 2>/dev/null; then
             start_live 
         fi
@@ -136,7 +133,7 @@ while true; do
             kill_stream
             start_standby "$MAX_OFFLINE"
             MODE="STANDBY"
-            echo "📴 طفى البث! بدء عداد الـ 30 دقيقة..."
+            echo "📴 طفى البث! بدء العداد..."
         elif [ "$MODE" = "STANDBY" ]; then
             ELAPSED=$((NOW - OFFLINE_START))
             REMAINING=$((MAX_OFFLINE - ELAPSED))
@@ -144,7 +141,7 @@ while true; do
             if [ "$REMAINING" -le 0 ]; then
                 kill_stream
                 MODE="DEAD"
-                echo "🛑 انتهت الـ 30 دقيقة. تم قطع الإرسال."
+                echo "🛑 انتهى الوقت. تم قطع الإرسال."
             elif ! kill -0 "$CURRENT_PID" 2>/dev/null; then
                 start_standby "$REMAINING" 
             fi

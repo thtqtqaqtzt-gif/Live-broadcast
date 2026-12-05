@@ -20,7 +20,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Tools & Fonts (Legendary Setup)
+      - name: Install Tools & Fonts (Black & Sharp)
         run: |
           set -euxo pipefail
           export DEBIAN_FRONTEND=noninteractive
@@ -41,13 +41,14 @@ jobs:
 
           pip3 install --user --break-system-packages --quiet --upgrade Pillow streamlink
 
+          # تحميل الخطوط (Cairo Black للعربي و Orbitron Black للإنجليزي)
           mkdir -p ~/.fonts
-          curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/changa/Changa-Bold.ttf" -o ~/.fonts/Changa-Bold.ttf
-          curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/orbitron/static/Orbitron-Bold.ttf" -o ~/.fonts/Orbitron-Bold.ttf
+          curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/static/Cairo-Black.ttf" -o ~/.fonts/Cairo-Black.ttf
+          curl -sL --max-time 30 "https://raw.githubusercontent.com/google/fonts/main/ofl/orbitron/static/Orbitron-Black.ttf" -o ~/.fonts/Orbitron-Black.ttf
           
           # التأكد من تحميل الخطوط
-          [ -f ~/.fonts/Changa-Bold.ttf ] || { echo "❌ فشل تحميل خط Changa"; exit 1; }
-          [ -f ~/.fonts/Orbitron-Bold.ttf ] || { echo "❌ فشل تحميل خط Orbitron"; exit 1; }
+          [ -f ~/.fonts/Cairo-Black.ttf ] || { echo "❌ فشل تحميل خط Cairo"; exit 1; }
+          [ -f ~/.fonts/Orbitron-Black.ttf ] || { echo "❌ فشل تحميل خط Orbitron"; exit 1; }
           
           fc-cache -f >/dev/null 2>&1
 
